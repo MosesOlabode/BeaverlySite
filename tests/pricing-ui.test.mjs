@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const html = readFileSync(new URL('../pricing.html', import.meta.url), 'utf8');
+
+function makeButton(dataset, active) {
+  return {
+    dataset, active, pressed: String(active),
+    classList: { toggle(_name, value) { this.owner.active = value; } },
+    setAttribute(name, value) { if (name === 'aria-pressed') this.pressed = value; },
+    addEventListener(name, listener) { if (name === 'click') this.click = listener; },
+  };
+}
+function button(dataset, active) {
+  const result = makeButton(dataset, active);
+  result.classList.owner = result;
+  return result;
+}
+
+test('pricing cards expose only compact capacity labels and one selected price', () => {
+  const groups = [...html.matchAll(/<div class="pr3-variants"[^>]*>(.*?)<\/div>/g)];
+  assert.equal(groups.length, 3);
+  for (const [, group] of groups) {
+    const options = [...group.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => m[1]);
+    assert.deepEqual(options, ['1×', '5×']);
+  }
+  assert.equal((html.match(/class="pr3-price"/g) || []).length, 4);
+});
+
+test('actual pricing click handlers preserve selected variant, billing and capacity for all twelve states', () => {
+  const catalogue = [
+    ['Chill Mode', 7, 25, 1],
+    ['Deep Chill', 50, 120, 15],
+    ['Peak Chill', 200, 500, 225],
+  ];
+  const periods = [button({ period: 'monthly' }, false), button({ period: 'annual' }, true)];
+  const cards = catalogue.map(([title]) => {
+    const card = { title, price: {}, note: {}, ratio: {} };
+    card.options = [button({ capacityVariant: '1' }, true), button({ capacityVariant: '5' }, false)];
+    for (const opt of card.options) opt.closest = () => card;
+    card.querySelectorAll = () => card.options;
+    card.querySelector = selector => ({
+      h2: { textContent: title },
+      '[data-capacity-variant].is-active': card.options.find(opt => opt.active),
+      '.pr3-price': card.price,
+      '.pr3-annual-note': card.note,
+      '.pr3-feature span': card.ratio,
+    })[selector];
+    return card;
+  });
+  const document = {
+    querySelectorAll(selector) {
+      if (selector === '[data-period]') return periods;
+      if (selector === '.pr3-card') return cards;
+      if (selector === '[data-capacity-variant]') return cards.flatMap(card => card.options);
+      throw new Error('Unexpected selector: ' + selector);
+    },
+  };
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('const packages='));
+  assert.ok(script);
+  runInNewContext(script[1], { document });
+  assert.equal(periods[1].pressed, 'true');
+  for (let index = 0; index < cards.length; index++) {
+    const [, base, high, ratio] = catalogue[index];
+    const card = cards[index];
+    for (let optionIndex = 0; optionIndex < 2; optionIndex++) {
+      const monthly = optionIndex === 0 ? base : high;
+      const multiplier = optionIndex === 0 ? 1 : 5;
+      card.options[optionIndex].click();
+      for (const period of periods) {
+        period.click();
+        const annual = period.dataset.period === 'annual';
+        const amount = annual ? monthly * 10 / 12 : monthly;
+        const label = '$' + amount.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
+        assert.equal(card.price.innerHTML, label + ' <small>/ month</small>');
+        assert.equal(card.note.textContent, annual ? 'Billed annually at $' + (monthly * 10).toLocaleString('en-US') + ' (save 16.7%).' : '');
+        assert.equal(card.ratio.textContent, (ratio * multiplier).toLocaleString('en-US') + '× of Chill Mode base capacity');
+        assert.equal(card.options[optionIndex].pressed, 'true');
+        assert.equal(card.options[1 - optionIndex].pressed, 'false');
+      }
+    }
+  }
+});

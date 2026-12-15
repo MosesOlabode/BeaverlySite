@@ -82,7 +82,7 @@ test('actual pricing click handlers preserve selected variant, billing and capac
         assert.equal(card.options[1 - optionIndex].pressed, 'false');
         const checkout = new URL(card.action.href);
         assert.equal(checkout.origin, 'https://chilla.beaverlyai.com');
-        assert.equal(checkout.pathname, '/upgrade.html');
+        assert.equal(checkout.pathname, '/');
         assert.equal(checkout.searchParams.get('tier'), card.title);
         assert.equal(checkout.searchParams.get('period'), annual ? 'yearly' : 'monthly');
         assert.equal(checkout.searchParams.get('capacity_multiplier'), String(multiplier));

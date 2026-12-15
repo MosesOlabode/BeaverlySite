@@ -51,7 +51,7 @@ function render(){
     // require the customer's own checkout click.
     const action=card.querySelector('.pr3-cta');
     if(action){
-      const target=new URL('/upgrade.html',action.href);
+      const target=new URL('/',action.href);
       target.searchParams.set('tier',tier);
       target.searchParams.set('period',period==='annual'?'yearly':'monthly');
       target.searchParams.set('capacity_multiplier',selected);

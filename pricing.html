@@ -46,6 +46,17 @@ function render(){
     if(price)price.innerHTML=formatPrice(period==='annual'?item.yearly/12:item.monthly)+' <small>/ month</small>';
     if(note)note.textContent=period==='annual'?'Billed annually at '+formatPrice(item.yearly)+' (save '+discount.toFixed(1)+'%).':'';
     if(ratio)ratio.textContent=item.ratio.toLocaleString('en-US')+'× of Chill Mode base capacity';
+    // Keep the exact tier, interval and capacity choice through the
+    // unauthenticated marketing-to-app handoff. The signed-in app will still
+    // require the customer's own checkout click.
+    const action=card.querySelector('.pr3-cta');
+    if(action){
+      const target=new URL('/',action.href);
+      target.searchParams.set('tier',tier);
+      target.searchParams.set('period',period==='annual'?'yearly':'monthly');
+      target.searchParams.set('capacity_multiplier',selected);
+      action.href=target.toString();
+    }
   });
 }
 periodButtons.forEach(btn=>btn.addEventListener('click',()=>{period=btn.dataset.period;render()}));

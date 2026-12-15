@@ -2,6 +2,7 @@
 """Maintain the public sitemap and JSON-LD modification dates from Git history."""
 import argparse
 import datetime as dt
+import difflib
 import html
 from html.parser import HTMLParser
 from pathlib import Path
@@ -113,6 +114,9 @@ def main():
         target = ROOT / path
         if not target.exists() or target.read_bytes() != content.encode("utf-8"):
             stale.append(path)
+            if args.check and path == "sitemap.xml" and target.exists():
+                print("".join(difflib.unified_diff(target.read_text().splitlines(keepends=True),
+                      content.splitlines(keepends=True), fromfile=path, tofile="expected")))
             if args.write:
                 target.write_bytes(content.encode("utf-8"))
     if stale:

@@ -37,7 +37,7 @@ test('actual pricing click handlers preserve selected variant, billing and capac
   ];
   const periods = [button({ period: 'monthly' }, false), button({ period: 'annual' }, true)];
   const cards = catalogue.map(([title]) => {
-    const card = { title, price: {}, note: {}, ratio: {} };
+    const card = { title, price: {}, note: {}, ratio: {}, action: { href: 'https://chilla.beaverlyai.com' } };
     card.options = [button({ capacityVariant: '1' }, true), button({ capacityVariant: '5' }, false)];
     for (const opt of card.options) opt.closest = () => card;
     card.querySelectorAll = () => card.options;
@@ -47,6 +47,7 @@ test('actual pricing click handlers preserve selected variant, billing and capac
       '.pr3-price': card.price,
       '.pr3-annual-note': card.note,
       '.pr3-feature span': card.ratio,
+      '.pr3-cta': card.action,
     })[selector];
     return card;
   });
@@ -60,7 +61,7 @@ test('actual pricing click handlers preserve selected variant, billing and capac
   };
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('const packages='));
   assert.ok(script);
-  runInNewContext(script[1], { document });
+  runInNewContext(script[1], { document, URL });
   assert.equal(periods[1].pressed, 'true');
   for (let index = 0; index < cards.length; index++) {
     const [, base, high, ratio] = catalogue[index];
@@ -79,6 +80,12 @@ test('actual pricing click handlers preserve selected variant, billing and capac
         assert.equal(card.ratio.textContent, (ratio * multiplier).toLocaleString('en-US') + '× of Chill Mode base capacity');
         assert.equal(card.options[optionIndex].pressed, 'true');
         assert.equal(card.options[1 - optionIndex].pressed, 'false');
+        const checkout = new URL(card.action.href);
+        assert.equal(checkout.origin, 'https://chilla.beaverlyai.com');
+        assert.equal(checkout.pathname, '/upgrade.html');
+        assert.equal(checkout.searchParams.get('tier'), card.title);
+        assert.equal(checkout.searchParams.get('period'), annual ? 'yearly' : 'monthly');
+        assert.equal(checkout.searchParams.get('capacity_multiplier'), String(multiplier));
       }
     }
   }

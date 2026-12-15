@@ -1,0 +1,22 @@
+name: Check SEO freshness
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check sitemap and structured dates
+        run: python3 scripts/sitemap_freshness.py --check
+      - name: Test freshness logic
+        run: python3 -m unittest discover -s tests -p 'test_sitemap_freshness.py'

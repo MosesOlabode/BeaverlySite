@@ -51,8 +51,19 @@ test('actual pricing click handlers preserve selected variant, billing and capac
     })[selector];
     return card;
   });
+  // The visible comparison table is the site's single pricing source. Feed
+  // its actual text into the DOM double while the independent catalogue above
+  // continues to check all expected prices and selections.
+  const body = html.match(/<table aria-labelledby="compare">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/)?.[1];
+  assert.ok(body);
+  const comparisonRows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) => ({
+    cells: [...row.matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)>/g)]
+      .map(([, textContent]) => ({ textContent })),
+  }));
+  assert.equal(comparisonRows.length, 7);
   const document = {
     querySelectorAll(selector) {
+      if (selector === '.pr3-compare tbody tr') return comparisonRows;
       if (selector === '[data-period]') return periods;
       if (selector === '.pr3-card') return cards;
       if (selector === '[data-capacity-variant]') return cards.flatMap(card => card.options);

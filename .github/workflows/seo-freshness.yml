@@ -20,3 +20,7 @@ jobs:
         run: python3 scripts/sitemap_freshness.py --check
       - name: Test freshness logic
         run: python3 -m unittest discover -s tests -p 'test_sitemap_freshness.py'
+      - name: Check customer help and pricing consistency
+        run: python3 -m unittest discover -s tests -p 'test_customer_support.py'
+      - name: Test pricing controls
+        run: node --test tests/pricing-ui.test.mjs

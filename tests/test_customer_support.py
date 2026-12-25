@@ -18,6 +18,7 @@ TOPICS = {
     "flow.html": ["How do I ask for a report?", "How do I see the actual trades?"],
     "deposits.html": ["How do I deposit into my trading account?", "Can I deposit into Chilla Demo?"],
     "withdrawals.html": ["How do I withdraw from my trading account?", "Can I withdraw my Demo profit?"],
+    "contact.html": ["How do I contact support?", "How do I get help from Bernard?", "When should I email Beaverly?"],
 }
 
 def page(name):
@@ -113,6 +114,43 @@ class CustomerSupportTests(unittest.TestCase):
         trades = plain(page("behaviors-markets.html"))
         self.assertIn("It is not a completed gain", trades)
         self.assertIn("If an amount is missing, it does not mean zero", trades)
+
+    def test_bernard_is_the_first_signed_in_help_path(self):
+        contact = page("contact.html")
+        article = lambda heading: plain(re.search(
+            rf"<article[^>]*><h2>{re.escape(heading)}</h2>(.*?)</article>",
+            contact, re.S).group(1))
+        entry = article("How do I contact support?")
+        self.assertIn("Settings and choose Get help", entry)
+        self.assertIn("new chat with Bernard", entry)
+        self.assertIn("hand you over to Bernard", entry)
+        self.assertNotIn("support@beaverlyai.com", entry)
+        help_text = article("How do I get help from Bernard?")
+        for copy in ("microphone or attach a picture", "support request",
+                     "request reference", "End support", "return to Chilla",
+                     "Support is free", "its own daily allowance"):
+            self.assertIn(copy, help_text)
+
+    def test_routine_support_flows_use_bernard_but_policy_email_survives(self):
+        contact = page("contact.html")
+        self.assertIn('href="mailto:support@beaverlyai.com"', contact)
+        self.assertIn('href="mailto:security@beaverlyai.com"', contact)
+        self.assertIn("cannot sign in or open Chilla", contact)
+        self.assertIn('href="/refund.html"', contact)
+        for filename in ("troubleshooting.html", "chilla-basics.html",
+                         "deposits.html", "withdrawals.html"):
+            with self.subTest(page=filename):
+                doc = page(filename)
+                self.assertIn("Get help", plain(doc))
+                self.assertNotIn('href="mailto:support@beaverlyai.com"', doc)
+        billing = page("plans-billing-usage.html")
+        wrong_tier = re.search(r"<h2>I paid but still see Free.*?</article>", billing, re.S).group(0)
+        self.assertIn("Get help", plain(wrong_tier))
+        self.assertNotIn("mailto:", wrong_tier)
+        refund = re.search(r"<h2>How do I ask for a refund\?</h2>.*?</article>", billing, re.S).group(0)
+        self.assertIn('href="mailto:support@beaverlyai.com"', refund)
+        for policy_copy in ("within 30 days", "up to 10 business days", "5–15 business days"):
+            self.assertIn(policy_copy, plain(refund))
 
 if __name__ == "__main__":
     unittest.main()

@@ -108,6 +108,15 @@ class CustomerSupportTests(unittest.TestCase):
         self.assertIn('href="/refund.html"',billing)
         self.assertIn("Do not pay again just to test it", plain(billing))
 
+    def test_account_help_links_to_existing_verified_customer_pages(self):
+        account = page("account-security.html")
+        parser = Links()
+        parser.feed(account)
+        for route in ("forgot-password.html", "change-email.html", "change-password.html"):
+            self.assertIn("https://chilla.beaverlyai.com/" + route, parser.links)
+        self.assertIn("How do I correct my name?", plain(account))
+        self.assertIn("Confirm the correct name before he changes it.", plain(account))
+
     def test_expected_limit_and_trade_results(self):
         capacity = plain(page("automation-capacity.html"))
         self.assertIn("pauses new trades and keeps looking after trades already open", capacity)
@@ -128,7 +137,7 @@ class CustomerSupportTests(unittest.TestCase):
         help_text = article("How do I get help from Bernard?")
         for copy in ("microphone or attach a picture", "support request",
                      "request reference", "End support", "return to Chilla",
-                     "Support is free", "its own daily allowance"):
+                     "Support is free", "too many requests at once"):
             self.assertIn(copy, help_text)
 
     def test_routine_support_flows_use_bernard_but_policy_email_survives(self):

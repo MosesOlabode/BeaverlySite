@@ -29,13 +29,12 @@ test('pricing cards expose only compact capacity labels and one selected price',
   assert.equal((html.match(/class="pr3-price"/g) || []).length, 4);
 });
 
-test('actual pricing click handlers preserve selected variant, billing and capacity for all twelve states', () => {
+test('actual monthly pricing click handlers preserve selected variant and capacity for all six states', () => {
   const catalogue = [
     ['Chill Mode', 7, 25, 1],
     ['Deep Chill', 50, 120, 15],
     ['Peak Chill', 200, 500, 225],
   ];
-  const periods = [button({ period: 'monthly' }, false), button({ period: 'annual' }, true)];
   const cards = catalogue.map(([title]) => {
     const card = { title, price: {}, note: {}, ratio: {}, action: { href: 'https://chilla.beaverlyai.com' } };
     card.options = [button({ capacityVariant: '1' }, true), button({ capacityVariant: '5' }, false)];
@@ -45,7 +44,6 @@ test('actual pricing click handlers preserve selected variant, billing and capac
       h2: { textContent: title },
       '[data-capacity-variant].is-active': card.options.find(opt => opt.active),
       '.pr3-price': card.price,
-      '.pr3-annual-note': card.note,
       '.pr3-feature span': card.ratio,
       '.pr3-cta': card.action,
     })[selector];
@@ -64,7 +62,6 @@ test('actual pricing click handlers preserve selected variant, billing and capac
   const document = {
     querySelectorAll(selector) {
       if (selector === '.pr3-compare tbody tr') return comparisonRows;
-      if (selector === '[data-period]') return periods;
       if (selector === '.pr3-card') return cards;
       if (selector === '[data-capacity-variant]') return cards.flatMap(card => card.options);
       throw new Error('Unexpected selector: ' + selector);
@@ -73,7 +70,7 @@ test('actual pricing click handlers preserve selected variant, billing and capac
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('const packages='));
   assert.ok(script);
   runInNewContext(script[1], { document, URL });
-  assert.equal(periods[1].pressed, 'true');
+  assert.doesNotMatch(html, /data-period="annual"|data-annual-total=|>Yearly<|>You save</);
   for (let index = 0; index < cards.length; index++) {
     const [, base, high, ratio] = catalogue[index];
     const card = cards[index];
@@ -81,13 +78,10 @@ test('actual pricing click handlers preserve selected variant, billing and capac
       const monthly = optionIndex === 0 ? base : high;
       const multiplier = optionIndex === 0 ? 1 : 5;
       card.options[optionIndex].click();
-      for (const period of periods) {
-        period.click();
-        const annual = period.dataset.period === 'annual';
-        const amount = annual ? monthly * 10 / 12 : monthly;
+      {
+        const amount = monthly;
         const label = '$' + amount.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
         assert.equal(card.price.innerHTML, label + ' <small>/ month</small>');
-        assert.equal(card.note.textContent, annual ? 'Billed annually at $' + (monthly * 10).toLocaleString('en-US') + ' (save 16.7%).' : '');
         assert.equal(card.ratio.textContent, (ratio * multiplier).toLocaleString('en-US') + '× of Chill Mode base capacity');
         assert.equal(card.options[optionIndex].pressed, 'true');
         assert.equal(card.options[1 - optionIndex].pressed, 'false');
@@ -95,9 +89,16 @@ test('actual pricing click handlers preserve selected variant, billing and capac
         assert.equal(checkout.origin, 'https://chilla.beaverlyai.com');
         assert.equal(checkout.pathname, '/');
         assert.equal(checkout.searchParams.get('tier'), card.title);
-        assert.equal(checkout.searchParams.get('period'), annual ? 'yearly' : 'monthly');
+        assert.equal(checkout.searchParams.get('period'), 'monthly');
         assert.equal(checkout.searchParams.get('capacity_multiplier'), String(multiplier));
       }
     }
   }
+});
+
+test('support pricing agrees with the monthly-only purchase surface and preserves annual access', () => {
+  const support = readFileSync(new URL('../support/plans-billing-usage.html', import.meta.url), 'utf8');
+  assert.match(support, /New purchases are billed monthly/);
+  assert.match(support, /Existing annual subscriptions and paid access are unchanged/);
+  assert.doesNotMatch(support, /<th>Full year<\/th>|<th>You save<\/th>|choose monthly or annual billing/);
 });

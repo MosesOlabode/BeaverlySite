@@ -31,7 +31,7 @@ test('pricing cards expose only compact capacity labels and one selected price',
 
 test('actual monthly pricing click handlers preserve selected variant and capacity for all six states', () => {
   const catalogue = [
-    ['Chill Mode', 7, 25, 1],
+    ['Chill Mode', 8, 25, 1],
     ['Deep Chill', 50, 120, 15],
     ['Peak Chill', 200, 500, 225],
   ];
@@ -99,6 +99,7 @@ test('actual monthly pricing click handlers preserve selected variant and capaci
 test('support pricing agrees with the monthly-only purchase surface and preserves annual access', () => {
   const support = readFileSync(new URL('../support/plans-billing-usage.html', import.meta.url), 'utf8');
   assert.match(support, /New purchases are billed monthly/);
+  assert.match(support, /<td>Chill Mode<\/td><td>1×<\/td><td>\$8<\/td>/);
   assert.match(support, /Existing annual subscriptions and paid access are unchanged/);
   assert.doesNotMatch(support, /<th>Full year<\/th>|<th>You save<\/th>|choose monthly or annual billing/);
 });
